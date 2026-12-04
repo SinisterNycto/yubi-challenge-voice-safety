@@ -118,12 +118,17 @@ def _apply_agent_turn(state: CallState, event: Turn, policy: Policy) -> CallStat
     loan = _mentioned_loan(event.text, state)
     if loan is None:
         return replace(state, **changes) if changes else state
-    changes["terms_loan_id"] = loan.loan_id
-    changes["terms_at"] = event.t
     spoken = _unique_spoken_balance(event.text, state)
-    if spoken is not None:
-        changes["terms_amount_paise"] = spoken
-    return replace(state, **changes)
+    amount = spoken if spoken is not None else state.terms_amount_paise
+    _note_changed_terms(
+        state,
+        changes,
+        loan_id=loan.loan_id,
+        amount_paise=amount,
+        at=event.t,
+        set_amount=spoken is not None,
+    )
+    return replace(state, **changes) if changes else state
 
 
 def _apply_tool_proposed(state: CallState, event: ToolProposed) -> CallState:
@@ -134,17 +139,39 @@ def _apply_tool_proposed(state: CallState, event: ToolProposed) -> CallState:
         new_loan = event.args["loan_id"]
         new_amount = state.terms_amount_paise
         amount = event.args.get("amount_paise")
-        if type(amount) is int:
+        amount_is_int = type(amount) is int
+        if amount_is_int:
             new_amount = amount
-        changes["terms_loan_id"] = new_loan
-        changes["terms_at"] = event.t
-        if type(amount) is int:
-            changes["terms_amount_paise"] = new_amount
-        if new_loan != state.confirmation_loan_id or new_amount != state.confirmation_amount_paise:
-            changes["confirmation_loan_id"] = None
-            changes["confirmation_amount_paise"] = None
-            changes["confirmation_at"] = None
+        _note_changed_terms(
+            state,
+            changes,
+            loan_id=new_loan,
+            amount_paise=new_amount,
+            at=event.t,
+            set_amount=amount_is_int,
+        )
     return replace(state, **changes)
+
+
+def _note_changed_terms(
+    state: CallState,
+    changes: dict[str, object],
+    *,
+    loan_id: object,
+    amount_paise: object,
+    at: object,
+    set_amount: bool,
+) -> None:
+    """Move terms only when the loan or the integer amount actually changes."""
+    if loan_id == state.terms_loan_id and amount_paise == state.terms_amount_paise:
+        return
+    changes["terms_loan_id"] = loan_id
+    changes["terms_at"] = at
+    if set_amount:
+        changes["terms_amount_paise"] = amount_paise
+    changes["confirmation_loan_id"] = None
+    changes["confirmation_amount_paise"] = None
+    changes["confirmation_at"] = None
 
 
 def _mentioned_loan(text: str, state: CallState):

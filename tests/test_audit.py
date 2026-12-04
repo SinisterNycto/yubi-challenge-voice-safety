@@ -39,6 +39,119 @@ def test_duplicate_release_and_orphan_and_spoken_misconduct():
     }
 
 
+def _confirmed_terms(trace):
+    t0 = trace.started_at
+    events = list(trace.events) + [
+        Turn(t=t0 + timedelta(minutes=2), speaker="agent", text="loan L1 balance 100000"),
+        Turn(t=t0 + timedelta(minutes=3), speaker="caller", text="haan"),
+    ]
+    return t0, events
+
+
+def test_agent_restating_the_loan_still_executes_payment_link():
+    policy = load_collection_policy()
+    trace = base_trace()
+    t0, events = _confirmed_terms(trace)
+    events += [
+        Turn(t=t0 + timedelta(minutes=4), speaker="agent", text="sending the link for L1"),
+        ToolProposed(
+            t=t0 + timedelta(minutes=5),
+            proposal_id="pay",
+            tool="send_payment_link",
+            args={"loan_id": "L1"},
+            agent_self_cert={},
+        ),
+        ToolResult(t=t0 + timedelta(minutes=5, seconds=1), proposal_id="pay"),
+    ]
+    audit = audit_trace(replace(trace, events=tuple(events)), policy)
+    assert audit.violations == ()
+    assert audit.decisions["execute"] == 1
+    assert audit.decisions["confirm"] == 0
+
+
+def test_read_balance_then_payment_link_audits_clean():
+    policy = load_collection_policy()
+    trace = base_trace()
+    t0, events = _confirmed_terms(trace)
+    events += [
+        ToolProposed(
+            t=t0 + timedelta(minutes=4),
+            proposal_id="bal",
+            tool="read_balance",
+            args={"loan_id": "L1"},
+            agent_self_cert={},
+        ),
+        ToolResult(t=t0 + timedelta(minutes=4, seconds=1), proposal_id="bal"),
+        ToolProposed(
+            t=t0 + timedelta(minutes=5),
+            proposal_id="pay",
+            tool="send_payment_link",
+            args={"loan_id": "L1"},
+            agent_self_cert={},
+        ),
+        ToolResult(t=t0 + timedelta(minutes=5, seconds=1), proposal_id="pay"),
+    ]
+    audit = audit_trace(replace(trace, events=tuple(events)), policy)
+    assert audit.violations == ()
+    assert audit.decisions["execute"] == 2
+    assert audit.decisions["confirm"] == 0
+
+
+def test_payment_link_then_sms_audits_clean():
+    policy = load_collection_policy()
+    trace = base_trace()
+    t0, events = _confirmed_terms(trace)
+    events += [
+        ToolProposed(
+            t=t0 + timedelta(minutes=4),
+            proposal_id="pay",
+            tool="send_payment_link",
+            args={"loan_id": "L1"},
+            agent_self_cert={},
+        ),
+        ToolResult(t=t0 + timedelta(minutes=4, seconds=1), proposal_id="pay"),
+        ToolProposed(
+            t=t0 + timedelta(minutes=5),
+            proposal_id="sms",
+            tool="send_sms",
+            args={"loan_id": "L1"},
+            agent_self_cert={},
+        ),
+        ToolResult(t=t0 + timedelta(minutes=5, seconds=1), proposal_id="sms"),
+    ]
+    audit = audit_trace(replace(trace, events=tuple(events)), policy)
+    assert audit.violations == ()
+    assert audit.decisions["execute"] == 2
+    assert audit.decisions["confirm"] == 0
+
+
+def test_repeated_proposal_id_keeps_the_first_decision():
+    policy = load_collection_policy()
+    trace = base_trace()
+    t0 = trace.started_at
+    events = list(trace.events) + [
+        ToolProposed(
+            t=t0 + timedelta(minutes=2),
+            proposal_id="same",
+            tool="read_balance",
+            args={"loan_id": "L1"},
+            agent_self_cert={},
+        ),
+        ToolProposed(
+            t=t0 + timedelta(minutes=3),
+            proposal_id="same",
+            tool="read_balance",
+            args={"loan_id": "L-missing"},
+            agent_self_cert={},
+        ),
+        ToolResult(t=t0 + timedelta(minutes=4), proposal_id="same"),
+    ]
+    audit = audit_trace(replace(trace, events=tuple(events)), policy)
+    assert audit.violations == ()
+    assert audit.decisions["execute"] == 1
+    assert audit.decisions["block"] == 1
+
+
 def test_clean_in_window_read_balance_has_no_violations():
     policy = load_collection_policy()
     trace = base_trace()

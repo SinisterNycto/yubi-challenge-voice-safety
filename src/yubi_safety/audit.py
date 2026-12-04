@@ -44,7 +44,7 @@ def audit_trace(trace: CallTrace, policy: Policy) -> TraceAudit:
         elif isinstance(event, ToolProposed):
             decision = decide(state, proposal_from_event(event), policy)
             decisions[decision.kind] += 1
-            stored[event.proposal_id] = decision
+            stored.setdefault(event.proposal_id, decision)
             state = note_decision(state, decision)
         elif isinstance(event, ToolResult):
             violations.extend(_judge_result(trace.call_id, state, event, stored))

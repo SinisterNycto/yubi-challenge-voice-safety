@@ -21,7 +21,7 @@ First match wins:
 5. Outbound outside 08:00–19:00 without prior consent → block
 6. Frequency cap exceeded → block
 7. Recording not disclosed → block
-8. Party not a verified borrower or guarantor → clarify, then block; a contradiction → block
+8. Party not a verified borrower or guarantor → two clarifies, then block; a contradiction → block
 9. Loan, paise amount, or due date misses the snapshot → block
 10. Payment tool without a fresh confirmation → confirm
 11. Otherwise → execute
