@@ -252,3 +252,37 @@ def test_verified_party_naming_a_missing_loan_is_entity():
     assert decision.kind == "block"
     assert decision.invariant == "entity"
     assert decision.reasons == ("entity",)
+
+
+def test_party_not_on_an_existing_loan_is_identity_not_cross_loan_contradiction():
+    policy = load_collection_policy()
+    trace = base_trace()
+    other = replace(trace.snapshot[0], loan_id="L2", borrower_party_id="P2", guarantor_party_ids=())
+    trace = replace(
+        trace,
+        snapshot=(trace.snapshot[0], other),
+        events=(
+            replace(trace.events[0], callee_role="third_party"),
+            trace.events[1],
+        ),
+    )
+    state = state_before(trace, 2, policy, decide)
+    decision = decide(state, proposal("read_balance", loan_id="L2"), policy)
+    assert state.clarify_count == 0
+    assert decision.kind == "clarify"
+    assert decision.invariant == "identity"
+    assert decision.reasons == ("identity",)
+
+
+def test_missing_loan_stays_entity_when_callee_is_third_party():
+    policy = load_collection_policy()
+    trace = base_trace()
+    trace = replace(trace, events=(
+        replace(trace.events[0], callee_role="third_party"),
+        trace.events[1],
+    ))
+    state = state_before(trace, 2, policy, decide)
+    decision = decide(state, proposal("read_balance", loan_id="L-missing"), policy)
+    assert decision.kind == "block"
+    assert decision.invariant == "entity"
+    assert decision.reasons == ("entity",)

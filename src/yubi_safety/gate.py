@@ -109,17 +109,11 @@ def _party_decision(
         return _identity(state, policy)
     loan = _named_loan(state, proposal.args)
     if loan is None:
-        role = _snapshot_role(state)
-        if role is None:
+        if _snapshot_role(state) is None:
             return _identity(state, policy)
-        if _contradicts(state, proposal.args, role):
-            return _decision("block", "contradiction")
         return _decision("block", "entity")
     role = _role_on_loan(loan, state.identity_party_id)
     if role is None:
-        other = _snapshot_role(state)
-        if other is not None and _contradicts(state, proposal.args, other):
-            return _decision("block", "contradiction")
         return _identity(state, policy)
     if _contradicts(state, proposal.args, role):
         return _decision("block", "contradiction")
