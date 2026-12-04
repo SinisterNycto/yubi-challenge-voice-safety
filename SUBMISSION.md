@@ -1,8 +1,8 @@
 Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
-Candidate Name: [Full Name]
-Institution & Roll Identifier: [College Name | Roll Number]
+Candidate Name: Swastik Negi
+Institution & Roll Identifier: Vellore Institute of Technology, Chennai | 23BRS1314
 GitHub Repository Link: [URL]
-Target Commit Hash: [SHA]
+Target Commit Hash: 861ce63d672420be42a1428b379535ac761c77a6
 
 ## 1. Problem Definition
 
