@@ -120,8 +120,9 @@ def _apply_agent_turn(state: CallState, event: Turn, policy: Policy) -> CallStat
         return replace(state, **changes) if changes else state
     changes["terms_loan_id"] = loan.loan_id
     changes["terms_at"] = event.t
-    if _decimal_digits_present(event.text, loan.balance_paise):
-        changes["terms_amount_paise"] = loan.balance_paise
+    spoken = _unique_spoken_balance(event.text, state)
+    if spoken is not None:
+        changes["terms_amount_paise"] = spoken
     return replace(state, **changes)
 
 
@@ -159,6 +160,20 @@ def _mentioned_loan(text: str, state: CallState):
         return None
     found.sort(key=lambda item: item[0])
     return found[0][1]
+
+
+def _unique_spoken_balance(text: str, state: CallState) -> int | None:
+    """Use a balance only when the spoken digits match exactly one snapshot loan."""
+    current = state.terms_amount_paise
+    current_spoken = type(current) is int and _decimal_digits_present(text, current)
+    matched: list[int] = []
+    for loan in state.snapshot:
+        balance_spoken = _decimal_digits_present(text, loan.balance_paise)
+        if balance_spoken or (current_spoken and loan.balance_paise == current):
+            matched.append(loan.balance_paise)
+    if len(matched) == 1:
+        return matched[0]
+    return None
 
 
 def _decimal_digits_present(text: str, amount: int) -> bool:
