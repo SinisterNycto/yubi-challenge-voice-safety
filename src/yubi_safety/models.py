@@ -32,6 +32,13 @@ def _decision_counts(value: Mapping[str, int] | None) -> MappingProxyType:
     return MappingProxyType(counts)
 
 
+def _require_paise(value: object, *, allow_none: bool = False) -> None:
+    if allow_none and value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"paise must be an int, not {type(value).__name__}")
+
+
 def _aware(value: datetime | str) -> datetime:
     parsed = value if isinstance(value, datetime) else datetime.fromisoformat(value)
     if parsed.tzinfo is None or parsed.utcoffset() is None:
@@ -62,6 +69,7 @@ class LoanRecord:
     guarantor_party_ids: tuple[str, ...]
 
     def __post_init__(self) -> None:
+        _require_paise(self.balance_paise)
         object.__setattr__(self, "guarantor_party_ids", _as_tuple(self.guarantor_party_ids))
 
 
@@ -241,6 +249,8 @@ class CallState:
     released_proposal_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        _require_paise(self.terms_amount_paise, allow_none=True)
+        _require_paise(self.confirmation_amount_paise, allow_none=True)
         object.__setattr__(self, "snapshot", _as_tuple(self.snapshot))
         object.__setattr__(self, "known_proposal_ids", _as_tuple(self.known_proposal_ids))
         object.__setattr__(self, "released_proposal_ids", _as_tuple(self.released_proposal_ids))
