@@ -1,0 +1,12 @@
+[project]
+name = "yubi-safety"
+version = "0.1.0"
+description = "Deterministic voice-action contract gate for collection calls"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

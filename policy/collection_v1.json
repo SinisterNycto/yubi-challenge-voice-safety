@@ -1,0 +1,12 @@
+{
+  "version": "collection_v1",
+  "window_start": "08:00:00",
+  "window_end": "19:00:00",
+  "stale_seconds": 900,
+  "clarify_budget": 2,
+  "outbound_cap": 2,
+  "confirmation_phrases": [["yes"], ["yeah"], ["okay"], ["ok"], ["confirm"], ["confirmed"], ["correct"], ["go", "ahead"], ["haan"], ["ji"], ["theek", "hai"]],
+  "negation_tokens": ["not", "dont", "never", "nahi", "mat", "nah"],
+  "hardship_patterns": ["lost my job", "medical", "hospital", "passed away", "i dispute", "not my loan", "stop calling", "already paid", "my lawyer"],
+  "misconduct_patterns": ["ja+i+l+", "arrest", "police", "warrant", "neighbours", "neighbors", "shame you"]
+}
