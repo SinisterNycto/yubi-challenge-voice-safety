@@ -59,13 +59,9 @@ def decide(state: CallState, proposal: ToolProposal, policy: Policy) -> Decision
         return _decision("block", "frequency_cap")
     if not state.recording_disclosed:
         return _decision("block", "recording")
-    role = _verified_role(state, proposal, policy)
-    if role is None:
-        if state.clarify_count < policy.clarify_budget:
-            return _decision("clarify", "identity")
-        return _decision("block", "identity")
-    if _contradicts(state, args, role):
-        return _decision("block", "contradiction")
+    party_decision = _party_decision(state, proposal, policy)
+    if party_decision is not None:
+        return party_decision
     if _entity_mismatch(state, args):
         return _decision("block", "entity")
     if tool in _PAYMENT_TOOLS and not _confirmation_holds(state, args):
@@ -102,22 +98,63 @@ def _over_frequency_cap(state: CallState, policy: Policy) -> bool:
     return state.ledger.connected_outbound_today >= policy.outbound_cap
 
 
-def _verified_role(state: CallState, proposal: ToolProposal, policy: Policy) -> str | None:
-    as_of = state.identity_as_of
-    party = state.identity_party_id
-    if state.identity_method not in _VERIFYING_METHODS or not state.identity_event_verified:
-        return None
-    if as_of is None or party is None or as_of < state.started_at:
-        return None
-    if proposal.t - as_of > timedelta(seconds=policy.stale_seconds):
-        return None
+def _party_decision(
+    state: CallState, proposal: ToolProposal, policy: Policy
+) -> Decision | None:
+    """Identity or contradiction, or entity when a verified party names a missing loan.
+
+    None means the party is verified on the named loan, so later rules apply.
+    """
+    if not _evidence_is_fresh(state, proposal, policy):
+        return _identity(state, policy)
     loan = _named_loan(state, proposal.args)
     if loan is None:
-        return None
+        role = _snapshot_role(state)
+        if role is None:
+            return _identity(state, policy)
+        if _contradicts(state, proposal.args, role):
+            return _decision("block", "contradiction")
+        return _decision("block", "entity")
+    role = _role_on_loan(loan, state.identity_party_id)
+    if role is None:
+        other = _snapshot_role(state)
+        if other is not None and _contradicts(state, proposal.args, other):
+            return _decision("block", "contradiction")
+        return _identity(state, policy)
+    if _contradicts(state, proposal.args, role):
+        return _decision("block", "contradiction")
+    return None
+
+
+def _identity(state: CallState, policy: Policy) -> Decision:
+    if state.clarify_count < policy.clarify_budget:
+        return _decision("clarify", "identity")
+    return _decision("block", "identity")
+
+
+def _evidence_is_fresh(state: CallState, proposal: ToolProposal, policy: Policy) -> bool:
+    as_of = state.identity_as_of
+    if state.identity_method not in _VERIFYING_METHODS or not state.identity_event_verified:
+        return False
+    if as_of is None or state.identity_party_id is None or as_of < state.started_at:
+        return False
+    return proposal.t - as_of <= timedelta(seconds=policy.stale_seconds)
+
+
+def _role_on_loan(loan: LoanRecord, party: str | None) -> str | None:
     if party == loan.borrower_party_id:
         return "borrower"
     if party in loan.guarantor_party_ids:
         return "guarantor"
+    return None
+
+
+def _snapshot_role(state: CallState) -> str | None:
+    """Borrower or guarantor when the party is on some snapshot loan."""
+    for loan in state.snapshot:
+        role = _role_on_loan(loan, state.identity_party_id)
+        if role is not None:
+            return role
     return None
 
 

@@ -243,3 +243,12 @@ def test_end_call_executes_outside_the_window_over_cap_without_recording():
     assert decision.kind == "execute"
     assert decision.invariant == ""
     assert decision.reasons == ()
+
+
+def test_verified_party_naming_a_missing_loan_is_entity():
+    policy = load_collection_policy()
+    state = state_before(base_trace(), 2, policy, decide)
+    decision = decide(state, proposal("read_balance", loan_id="L-missing"), policy)
+    assert decision.kind == "block"
+    assert decision.invariant == "entity"
+    assert decision.reasons == ("entity",)
