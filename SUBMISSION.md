@@ -2,7 +2,7 @@ Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
 Candidate Name: Swastik Negi
 Institution & Roll Identifier: Vellore Institute of Technology, Chennai | 23BRS1314
 GitHub Repository Link: https://github.com/SinisterNycto/yubi-challenge-voice-safety
-Target Commit Hash: 861ce63d672420be42a1428b379535ac761c77a6
+Target Commit Hash: 996a19d393234f30be86029bf4f550308f5bf835
 
 ## 1. Problem Definition
 
